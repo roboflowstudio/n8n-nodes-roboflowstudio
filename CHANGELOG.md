@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.2
+
+- Sheet → Create or Update: **Add Missing Rows** moved into the new **Options** collection (still on by default). A workflow that switched it off at the top level must switch it off again under Options.
+- RoboFlow Studio Trigger: the setup notice is gone from the node form; the public address and API key requirements are in the README.
+- README: every RoboFlow API key can now read the project and add or remove its own webhooks, so those are no longer ticked per key.
+
 ## 0.2.1
 
 - Errors from RoboFlow now show RoboFlow's own reason in n8n (for example which scope the API key is missing) instead of n8n's generic "Forbidden - perhaps check your credentials?".

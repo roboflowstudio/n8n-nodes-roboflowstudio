@@ -297,7 +297,7 @@ describe('RoboFlow actions', () => {
 		};
 		const items = Array.from({ length: 501 }, (_, i) => ({ json: { sku: `P-${i}`, stock: i, id: 'x', extra: true } }));
 		const ctx = context({
-			params: { resource: 'sheet', operation: 'upsert', sheet: 'products', key: 'sku', mapping: 'auto', createMissing: false },
+			params: { resource: 'sheet', operation: 'upsert', sheet: 'products', key: 'sku', mapping: 'auto', upsertOptions: { createMissing: false } },
 			items,
 			routes: {
 				'GET /sheets': () => sheets,
@@ -311,6 +311,24 @@ describe('RoboFlow actions', () => {
 		assert.equal(posts[0].body.create_missing, false);
 		assert.equal(out.length, 2);
 		assert.equal(out[1].pairedItem[0].item, 500);
+	});
+
+	it('adds missing rows unless the Add Missing Rows option is switched off', async () => {
+		const ctx = context({
+			params: {
+				resource: 'sheet',
+				operation: 'upsert',
+				sheet: 'products',
+				key: 'sku',
+				mapping: 'manual',
+				columns: { field: [{ column: 'sku', value: 'DEMO-1' }] },
+			},
+			routes: { 'POST /sheets/products/rows:upsert': () => ({ created: 1 }) },
+		});
+		await new RoboFlow().execute.call(ctx);
+		const post = ctx.calls.find((c) => c.method === 'POST');
+		assert.deepEqual(post.body.rows, [{ sku: 'DEMO-1' }]);
+		assert.equal(post.body.create_missing, true);
 	});
 
 	it('lists only bulk-writable sheets and writable columns', async () => {

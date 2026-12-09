@@ -190,7 +190,8 @@ function recordBody(this: IExecuteFunctions, itemIndex: number, creating: boolea
 async function upsertRows(this: IExecuteFunctions, items: INodeExecutionData[]): Promise<INodeExecutionData[]> {
 	const sheet = this.getNodeParameter('sheet', 0) as string;
 	const key = this.getNodeParameter('key', 0) as string;
-	const createMissing = this.getNodeParameter('createMissing', 0, true) as boolean;
+	const upsertOptions = this.getNodeParameter('upsertOptions', 0, {}) as { createMissing?: boolean };
+	const createMissing = upsertOptions.createMissing ?? true;
 	const mapping = this.getNodeParameter('mapping', 0, 'auto') as string;
 
 	let writable: Set<string> | null = null;

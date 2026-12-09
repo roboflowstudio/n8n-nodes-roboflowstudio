@@ -39,12 +39,10 @@ Open a workflow in n8n (Cloud or self-hosted), click **+**, search for "RoboFlow
 ## Credentials
 
 1. In RoboFlow open **Integrations → API keys → Create key**. The key is shown once; copy it.
-2. Tick only what the workflow needs:
+2. Every key can read the project and add or remove its own webhooks, which is all the RoboFlow Studio Trigger and the Get operations need. Tick only what else the workflow does:
 
    | To use | Tick |
    |---|---|
-   | RoboFlow Studio Trigger | Add and remove webhooks |
-   | Get a conversation, order or ticket; the sheet lists | Read the project |
    | Send Message | Send messages |
    | Take Over, Hand Back | Take over and hand back chats |
    | Create or update orders | Create and edit orders |
@@ -67,7 +65,7 @@ Webhooks added by the node show on the RoboFlow Integrations page as "Added by t
 
 **Order** and **Ticket**: Create · Get (by number) · Update (cells and status)
 
-**Sheet**: Create or Update rows. Rows whose key column matches are updated, the others are added (turn off **Add Missing Rows** to only update). Each input item is one row; up to 500 rows go in one call.
+**Sheet**: Create or Update rows. Rows whose key column matches are updated, the others are added (turn off **Options → Add Missing Rows** to only update). Each input item is one row; up to 500 rows go in one call.
 
 Messages, orders and tickets are sent with an `Idempotency-Key`, so if n8n retries the same item RoboFlow returns the first answer instead of sending a second message or adding a second record.
 

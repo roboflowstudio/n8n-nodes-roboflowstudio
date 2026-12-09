@@ -280,11 +280,20 @@ export const sheetFields: INodeProperties[] = [
 		],
 	},
 	{
-		displayName: 'Add Missing Rows',
-		name: 'createMissing',
-		type: 'boolean',
-		default: true,
+		displayName: 'Options',
+		name: 'upsertOptions',
+		type: 'collection',
+		placeholder: 'Add Option',
+		default: {},
 		displayOptions: { show: { resource: ['sheet'], operation: ['upsert'] } },
-		description: 'Whether to add rows whose key is not in the sheet yet. Off: only existing rows are updated.',
+		options: [
+			{
+				displayName: 'Add Missing Rows',
+				name: 'createMissing',
+				type: 'boolean',
+				default: true,
+				description: 'Whether to add rows whose key is not in the sheet yet. Off: only existing rows are updated.',
+			},
+		],
 	},
 ];
