@@ -13,6 +13,8 @@ import {
 	conversationFields,
 	conversationOperations,
 	orderOperations,
+	otpFields,
+	otpOperations,
 	recordFields,
 	resourceProperty,
 	sheetFields,
@@ -26,6 +28,7 @@ import {
 	fieldsToData,
 	idempotencyKey,
 	loadSheets,
+	OTP_CREDENTIAL_NAME,
 	roboFlowRequest,
 	writableColumnOptions,
 } from './GenericFunctions';
@@ -43,7 +46,7 @@ export class RoboFlow implements INodeType {
 		group: ['output'],
 		version: 1,
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
-		description: 'Answer chats, add orders and tickets, and update sheets in RoboFlow',
+		description: 'Answer chats, add orders and tickets, update sheets and send WhatsApp codes in RoboFlow',
 		defaults: {
 			name: 'RoboFlow Studio',
 		},
@@ -54,6 +57,12 @@ export class RoboFlow implements INodeType {
 			{
 				name: CREDENTIAL_NAME,
 				required: true,
+				displayOptions: { show: { resource: ['conversation', 'order', 'sheet', 'ticket'] } },
+			},
+			{
+				name: OTP_CREDENTIAL_NAME,
+				required: true,
+				displayOptions: { show: { resource: ['otp'] } },
 			},
 		],
 		properties: [
@@ -62,9 +71,11 @@ export class RoboFlow implements INodeType {
 			orderOperations,
 			ticketOperations,
 			sheetOperations,
+			otpOperations,
 			...conversationFields,
 			...recordFields,
 			...sheetFields,
+			...otpFields,
 		],
 	};
 
@@ -153,6 +164,8 @@ export class RoboFlow implements INodeType {
 					} else {
 						throw new NodeOperationError(this.getNode(), `Unknown operation: ${operation}`, { itemIndex: i });
 					}
+				} else if (resource === 'otp') {
+					response = await otpCall.call(this, operation, i, onceHeader);
 				} else {
 					throw new NodeOperationError(this.getNode(), `Unknown resource: ${resource}`, { itemIndex: i });
 				}
@@ -169,6 +182,35 @@ export class RoboFlow implements INodeType {
 
 		return [returnData];
 	}
+}
+
+/** WhatsApp OTP: send, verify or read the status of one code, with the OTP key. */
+async function otpCall(
+	this: IExecuteFunctions,
+	operation: string,
+	itemIndex: number,
+	onceHeader: IDataObject,
+): Promise<IDataObject> {
+	const credential = OTP_CREDENTIAL_NAME;
+	if (operation === 'send') {
+		const phone = (this.getNodeParameter('phone', itemIndex) as string).trim();
+		if (!phone) throw new NodeOperationError(this.getNode(), 'Phone is empty', { itemIndex });
+		const options = this.getNodeParameter('otpOptions', itemIndex, {}) as IDataObject;
+		const body: IDataObject = { phone };
+		if (typeof options.language === 'string' && options.language) body.language = options.language;
+		return roboFlowRequest.call(this, 'POST', '/otp/send', { body, headers: onceHeader, credential });
+	}
+	const id = (this.getNodeParameter('otpId', itemIndex) as string).trim();
+	if (!id) throw new NodeOperationError(this.getNode(), 'Code ID is empty', { itemIndex });
+	if (operation === 'verify') {
+		const code = String(this.getNodeParameter('code', itemIndex) ?? '').trim();
+		if (!code) throw new NodeOperationError(this.getNode(), 'Code is empty', { itemIndex });
+		return roboFlowRequest.call(this, 'POST', '/otp/verify', { body: { id, code }, credential });
+	}
+	if (operation === 'get') {
+		return roboFlowRequest.call(this, 'GET', `/otp/${encodeURIComponent(id)}`, { credential });
+	}
+	throw new NodeOperationError(this.getNode(), `Unknown operation: ${operation}`, { itemIndex });
 }
 
 /** The body of an order or ticket create / update call. */

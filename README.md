@@ -12,11 +12,12 @@
 
 The official [n8n](https://n8n.io/) community nodes for [RoboFlow Studio](https://roboflows.studio), the AI customer-service platform for WhatsApp, Instagram and Facebook.
 
-Use them to start workflows when an order, ticket or message arrives, to answer customers from n8n, and to keep your RoboFlow sheets up to date.
+Use them to start workflows when an order, ticket or message arrives, to answer customers from n8n, to keep your RoboFlow sheets up to date, and to send WhatsApp sign-up and login codes from your own number.
 
 - [Nodes](#nodes)
 - [Installation](#installation)
 - [Credentials](#credentials)
+- [WhatsApp OTP](#whatsapp-otp)
 - [Which trigger to use](#which-trigger-to-use)
 - [Operations](#operations)
 - [Compatibility](#compatibility)
@@ -28,9 +29,9 @@ Use them to start workflows when an order, ticket or message arrives, to answer 
 | Node | What it does |
 |---|---|
 | **RoboFlow Studio Trigger** | Starts the workflow the moment an event happens. RoboFlow calls n8n, so n8n must have a public https address. The node adds its webhook in RoboFlow when you publish the workflow and removes it when you unpublish it. Every call is checked with its signature. |
-| **RoboFlow Studio** | Gets and answers chats, creates and updates orders and tickets, and writes rows to sheets. It can also be used as a tool by an n8n AI Agent. |
+| **RoboFlow Studio** | Gets and answers chats, creates and updates orders and tickets, writes rows to sheets, and sends and checks WhatsApp one-time codes. It can also be used as a tool by an n8n AI Agent. |
 
-Events: Order Created, Order Updated, Ticket Created, Ticket Updated, Message Received, Message Reply Needed, Message Sent, Conversation Taken Over, Conversation Handed Back, Conversation Flagged as Bot, Comment Received, Credits Low.
+Events: Order Created, Order Updated, Ticket Created, Ticket Updated, Message Received, Message Reply Needed, Message Sent, Conversation Taken Over, Conversation Handed Back, Conversation Flagged as Bot, Comment Received, Credits Low, OTP Delivered, OTP Failed.
 
 ## Installation
 
@@ -53,6 +54,16 @@ Open a workflow in n8n (Cloud or self-hosted), click **+**, search for "RoboFlow
 
 Revoking the key in RoboFlow stops every workflow that uses it.
 
+## WhatsApp OTP
+
+The **WhatsApp OTP** resource sends one-time codes from your project's own WhatsApp number. It uses its own credential, because the OTP key works only for codes:
+
+1. In RoboFlow open **Integrations → WhatsApp OTP**, set it up and switch codes on once the template shows Approved.
+2. In the same card click **Create key**. The OTP key is shown once; copy it.
+3. In n8n create a **RoboFlow Studio OTP API** credential and paste the OTP key. **Test** shows the project it belongs to. A normal API key does not work here, and the OTP key does not work for the other resources.
+
+Codes are free on every RoboFlow plan, up to a monthly number of codes. The **OTP Delivered** and **OTP Failed** trigger events need a normal API key, like every trigger.
+
 ## Where n8n must run
 
 RoboFlow calls n8n, so n8n must be reachable from the internet: n8n Cloud, or n8n on a server with a public https address. RoboFlow refuses webhook addresses on a private network (for example `localhost` or `192.168.x.x`).
@@ -65,9 +76,11 @@ Webhooks added by the node show on the RoboFlow Integrations page as "Added by t
 
 **Order** and **Ticket**: Create · Get (by number) · Update (cells and status)
 
+**WhatsApp OTP**: Send Code (phone in international format, optional language; returns the code ID, never the code) · Verify Code (returns Valid true or false with the reason, such as a wrong or expired code) · Get Status (delivered, read, used, expired)
+
 **Sheet**: Create or Update rows. Rows whose key column matches are updated, the others are added (turn off **Options → Add Missing Rows** to only update). Each input item is one row; up to 500 rows go in one call.
 
-Messages, orders and tickets are sent with an `Idempotency-Key`, so if n8n retries the same item RoboFlow returns the first answer instead of sending a second message or adding a second record.
+Messages, orders, tickets and codes are sent with an `Idempotency-Key`, so if n8n retries the same item RoboFlow returns the first answer instead of sending a second message or code or adding a second record.
 
 ## Compatibility
 

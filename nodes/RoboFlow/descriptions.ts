@@ -10,6 +10,7 @@ export const resourceProperty: INodeProperties = {
 		{ name: 'Order', value: 'order' },
 		{ name: 'Sheet', value: 'sheet' },
 		{ name: 'Ticket', value: 'ticket' },
+		{ name: 'WhatsApp OTP', value: 'otp' },
 	],
 	default: 'conversation',
 };
@@ -295,5 +296,91 @@ export const sheetFields: INodeProperties[] = [
 				description: 'Whether to add rows whose key is not in the sheet yet. Off: only existing rows are updated.',
 			},
 		],
+	},
+];
+
+// ----------------------------------------------------------------------------------------------
+// WhatsApp OTP (uses the RoboFlow Studio OTP API credential)
+// ----------------------------------------------------------------------------------------------
+
+export const otpOperations: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['otp'] } },
+	options: [
+		{
+			name: 'Get Status',
+			value: 'get',
+			description: 'Whether a code was delivered, read, used or has expired',
+			action: 'Get the status of a code',
+		},
+		{
+			name: 'Send Code',
+			value: 'send',
+			description: "Send a one-time code from the project's WhatsApp number. Keep the ID it returns.",
+			action: 'Send a code',
+		},
+		{
+			name: 'Verify Code',
+			value: 'verify',
+			description: 'Check the code the user typed. A wrong code is not an error: Valid is false.',
+			action: 'Verify a code',
+		},
+	],
+	default: 'send',
+};
+
+export const otpFields: INodeProperties[] = [
+	{
+		displayName: 'Phone',
+		name: 'phone',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: 'e.g. +15550000001',
+		displayOptions: { show: { resource: ['otp'], operation: ['send'] } },
+		description: 'The phone number in international format, starting with + and the country code',
+	},
+	{
+		displayName: 'Options',
+		name: 'otpOptions',
+		type: 'collection',
+		placeholder: 'Add Option',
+		default: {},
+		displayOptions: { show: { resource: ['otp'], operation: ['send'] } },
+		options: [
+			{
+				displayName: 'Language',
+				name: 'language',
+				type: 'options',
+				options: [
+					{ name: 'Arabic', value: 'ar' },
+					{ name: 'English', value: 'en' },
+				],
+				default: 'en',
+				description: "The code message's language. It must be one of the languages set up in RoboFlow; without it, the first one is used.",
+			},
+		],
+	},
+	{
+		displayName: 'Code ID',
+		name: 'otpId',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: 'e.g. 0b8e5d1a-5c2f-4a8e-9f61-2d7c4e9a1b30',
+		displayOptions: { show: { resource: ['otp'], operation: ['verify', 'get'] } },
+		description: 'The ID that Send Code returned (map it from the Send Code output)',
+	},
+	{
+		displayName: 'Code',
+		name: 'code',
+		type: 'string',
+		required: true,
+		default: '',
+		displayOptions: { show: { resource: ['otp'], operation: ['verify'] } },
+		description: 'The code the user typed',
 	},
 ];

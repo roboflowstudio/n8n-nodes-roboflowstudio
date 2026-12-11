@@ -7,6 +7,7 @@ const lib = require('../dist/nodes/RoboFlow/GenericFunctions.js');
 const { RoboFlow } = require('../dist/nodes/RoboFlow/RoboFlow.node.js');
 const { RoboFlowTrigger } = require('../dist/nodes/RoboFlowTrigger/RoboFlowTrigger.node.js');
 const { RoboFlowApi } = require('../dist/credentials/RoboFlowApi.credentials.js');
+const { RoboFlowOtpApi } = require('../dist/credentials/RoboFlowOtpApi.credentials.js');
 
 const SECRET = `whsec_${'ab'.repeat(32)}`;
 const BASE = 'https://app.example.com';
@@ -31,8 +32,8 @@ function context({ params = {}, items = [{ json: {} }], routes = {}, staticData 
 		helpers: {
 			returnJsonArray: (data) => (Array.isArray(data) ? data : [data]).map((json) => ({ json })),
 			httpRequestWithAuthentication: async (credentialName, request) => {
-				assert.equal(credentialName, 'roboFlowApi');
-				calls.push(request);
+				assert.ok(['roboFlowApi', 'roboFlowOtpApi'].includes(credentialName));
+				calls.push({ ...request, credentialName });
 				const path = request.url.replace(`${BASE}/api/engine/v1`, '');
 				const handler = routes[`${request.method} ${path.split('?')[0]}`];
 				if (!handler) throw Object.assign(new Error('not found'), { httpCode: '404', response: { status: 404 } });
@@ -122,6 +123,8 @@ describe('helpers', () => {
 			'message.sent',
 			'order.created',
 			'order.updated',
+			'otp.delivered',
+			'otp.failed',
 			'ticket.created',
 			'ticket.updated',
 		]);
@@ -132,6 +135,20 @@ describe('helpers', () => {
 		assert.equal(credential.authenticate.properties.headers.Authorization, '=Bearer {{$credentials.apiKey}}');
 		assert.equal(credential.test.request.url, '/me');
 		assert.equal(credential.properties.find((p) => p.name === 'apiKey').typeOptions.password, true);
+	});
+
+	it('the OTP credential sends the OTP key the same way and tests it with /otp/me', () => {
+		const credential = new RoboFlowOtpApi();
+		assert.equal(credential.name, 'roboFlowOtpApi');
+		assert.equal(credential.authenticate.properties.headers.Authorization, '=Bearer {{$credentials.apiKey}}');
+		assert.equal(credential.test.request.url, '/otp/me');
+		assert.equal(credential.properties.find((p) => p.name === 'apiKey').typeOptions.password, true);
+	});
+
+	it('asks for the OTP credential only on WhatsApp OTP, and the API key everywhere else', () => {
+		const [api, otp] = new RoboFlow().description.credentials;
+		assert.deepEqual([api.name, api.displayOptions], ['roboFlowApi', { show: { resource: ['conversation', 'order', 'sheet', 'ticket'] } }]);
+		assert.deepEqual([otp.name, otp.displayOptions], ['roboFlowOtpApi', { show: { resource: ['otp'] } }]);
 	});
 });
 
@@ -357,5 +374,63 @@ describe('RoboFlow actions', () => {
 		assert.deepEqual((await methods.getRecordColumns.call(ctx)).map((o) => o.value), ['total']);
 		assert.deepEqual((await methods.getRecordStatuses.call(ctx)).map((o) => o.value), ['New', 'Done']);
 		assert.deepEqual((await methods.getSheetColumns.call(ctx)).map((o) => o.value), ['total', 'status']);
+	});
+
+	it('sends a WhatsApp code with the OTP key, the language and an Idempotency-Key', async () => {
+		const ctx = context({
+			params: { resource: 'otp', operation: 'send', phone: ' +15550000001 ', otpOptions: { language: 'ar' } },
+			routes: { 'POST /otp/send': () => ({ id: 'otp-1', expires_at: '2026-12-11T09:36:00.000Z', delivery: 'sent' }) },
+		});
+		const [out] = await node.execute.call(ctx);
+		assert.equal(out[0].json.id, 'otp-1');
+		assert.equal(ctx.calls[0].credentialName, 'roboFlowOtpApi');
+		assert.deepEqual(ctx.calls[0].body, { phone: '+15550000001', language: 'ar' });
+		assert.ok(ctx.calls[0].headers['Idempotency-Key']);
+
+		const noLanguage = context({
+			params: { resource: 'otp', operation: 'send', phone: '+15550000001' },
+			routes: { 'POST /otp/send': () => ({ id: 'otp-2' }) },
+		});
+		await node.execute.call(noLanguage);
+		assert.deepEqual(noLanguage.calls[0].body, { phone: '+15550000001' });
+
+		await assert.rejects(node.execute.call(context({ params: { resource: 'otp', operation: 'send', phone: ' ' } })), /Phone is empty/);
+	});
+
+	it('verifies a code: a wrong code is an answer, not an error', async () => {
+		const ctx = context({
+			params: { resource: 'otp', operation: 'verify', otpId: 'otp-1', code: 482913 },
+			routes: { 'POST /otp/verify': (r) => (r.body.code === '482913' ? { valid: false, reason: 'WRONG_CODE', tries_left: 4 } : {}) },
+		});
+		const [out] = await node.execute.call(ctx);
+		assert.deepEqual(out[0].json, { valid: false, reason: 'WRONG_CODE', tries_left: 4 });
+		assert.deepEqual(ctx.calls[0].body, { id: 'otp-1', code: '482913' });
+		assert.equal(ctx.calls[0].credentialName, 'roboFlowOtpApi');
+		assert.equal(ctx.calls[0].headers['Idempotency-Key'], undefined);
+
+		await assert.rejects(node.execute.call(context({ params: { resource: 'otp', operation: 'verify', otpId: 'otp-1', code: '' } })), /Code is empty/);
+		await assert.rejects(node.execute.call(context({ params: { resource: 'otp', operation: 'verify', otpId: '', code: '1' } })), /Code ID is empty/);
+	});
+
+	it('reads the status of a code and passes RoboFlow errors on', async () => {
+		const ctx = context({
+			params: { resource: 'otp', operation: 'get', otpId: 'otp/1' },
+			routes: { 'GET /otp/otp%2F1': () => ({ id: 'otp/1', status: 'verified', delivery: 'read' }) },
+		});
+		const [out] = await node.execute.call(ctx);
+		assert.equal(out[0].json.delivery, 'read');
+
+		const capped = context({
+			params: { resource: 'otp', operation: 'send', phone: '+15550000001' },
+			routes: {
+				'POST /otp/send': () => {
+					throw Object.assign(new Error('Request failed'), {
+						httpCode: '429',
+						response: { status: 429, body: { error: 'MONTHLY_CAP', message: "This project reached its plan's monthly OTP limit." } },
+					});
+				},
+			},
+		});
+		await assert.rejects(node.execute.call(capped), /monthly OTP limit/);
 	});
 });

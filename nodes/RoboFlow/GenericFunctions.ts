@@ -12,6 +12,8 @@ import type {
 import { NodeApiError, NodeOperationError } from 'n8n-workflow';
 
 export const CREDENTIAL_NAME = 'roboFlowApi';
+/** The project OTP key: works only on /otp/*, and normal keys do not work there. */
+export const OTP_CREDENTIAL_NAME = 'roboFlowOtpApi';
 export const API_PREFIX = '/api/engine/v1';
 
 /** RoboFlow signs each call with `t=<unix seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>`. */
@@ -34,6 +36,8 @@ export const EVENT_OPTIONS: INodePropertyOptions[] = [
 	{ name: 'Message Sent', value: 'message.sent', description: 'The AI, a team member or the API sent a message' },
 	{ name: 'Order Created', value: 'order.created', description: 'A new order' },
 	{ name: 'Order Updated', value: 'order.updated', description: 'An order changed' },
+	{ name: 'OTP Delivered', value: 'otp.delivered', description: 'WhatsApp delivered a one-time code (once per code)' },
+	{ name: 'OTP Failed', value: 'otp.failed', description: 'WhatsApp could not deliver a one-time code' },
 	{ name: 'Ticket Created', value: 'ticket.created', description: 'A new ticket' },
 	{ name: 'Ticket Updated', value: 'ticket.updated', description: 'A ticket changed' },
 ];
@@ -104,9 +108,10 @@ export async function roboFlowRequest(
 	this: RequestContext,
 	method: IHttpRequestMethods,
 	path: string,
-	options: { body?: IDataObject; qs?: IDataObject; headers?: IDataObject } = {},
+	options: { body?: IDataObject; qs?: IDataObject; headers?: IDataObject; credential?: string } = {},
 ): Promise<IDataObject> {
-	const credentials = await this.getCredentials(CREDENTIAL_NAME);
+	const credentialName = options.credential ?? CREDENTIAL_NAME;
+	const credentials = await this.getCredentials(credentialName);
 	const request: IHttpRequestOptions = {
 		method,
 		url: `${normalizeBaseUrl(credentials.baseUrl)}${API_PREFIX}${path}`,
@@ -117,7 +122,7 @@ export async function roboFlowRequest(
 	if (options.qs !== undefined) request.qs = options.qs;
 
 	try {
-		const response = (await this.helpers.httpRequestWithAuthentication.call(this, CREDENTIAL_NAME, request)) as unknown;
+		const response = (await this.helpers.httpRequestWithAuthentication.call(this, credentialName, request)) as unknown;
 		return response && typeof response === 'object' ? (response as IDataObject) : {};
 	} catch (error) {
 		const problem = apiProblem(error);

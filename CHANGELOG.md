@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- New **WhatsApp OTP** resource on the RoboFlow Studio node: Send Code, Verify Code and Get Status. Codes go out from the project's own WhatsApp number.
+- New **RoboFlow Studio OTP API** credential for the project's OTP key (tested with `/otp/me`). The other resources keep using the RoboFlow Studio API credential.
+- RoboFlow Studio Trigger: new events **OTP Delivered** and **OTP Failed**.
+
 ## 0.2.2
 
 - Sheet → Create or Update: **Add Missing Rows** moved into the new **Options** collection (still on by default). A workflow that switched it off at the top level must switch it off again under Options.
